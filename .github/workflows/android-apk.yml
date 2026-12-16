@@ -1,0 +1,54 @@
+name: Build Fokaite Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android-wrapper/**"
+      - "fokaite-pwa-pronto.zip"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Extract Fokaite source archive
+        run: |
+          test -f fokaite-pwa-pronto.zip
+          mkdir -p app-source
+          unzip -q fokaite-pwa-pronto.zip -d app-source
+          test -f app-source/mindful-rhythm-retreat-main/package.json
+          test -f app-source/mindful-rhythm-retreat-main/public/manifest.webmanifest
+
+      - name: Validate Android wrapper structure
+        run: |
+          test -f android-wrapper/settings.gradle.kts
+          test -f android-wrapper/app/src/main/AndroidManifest.xml
+          test -f android-wrapper/app/src/main/java/com/fokaite/app/MainActivity.kt
+
+      - name: Build debug APK
+        working-directory: android-wrapper
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fokaite-android-debug-apk
+          path: android-wrapper/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
